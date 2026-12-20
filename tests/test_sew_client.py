@@ -333,9 +333,11 @@ async def test_is_alive_false_when_bounced_to_login(client: SewClient, mocked: a
     assert await client.async_is_alive() is False
 
 
-async def test_is_alive_false_when_home_has_no_token(client: SewClient, mocked: aioresponses) -> None:
-    mocked.get(f"{BASE}/s/", status=200, body=home_page())
-    assert await client.async_is_alive() is False
+async def test_is_alive_raises_when_home_has_no_token(client: SewClient, mocked: aioresponses) -> None:
+    # A maintenance page while the portal is offline is not a dead session.
+    mocked.get(f"{BASE}/s/", status=200, body="<html><body>Down for maintenance</body></html>")
+    with pytest.raises(SewProtocolError):
+        await client.async_is_alive()
 
 
 async def test_cookie_export_import_round_trip(session: aiohttp.ClientSession, client: SewClient) -> None:

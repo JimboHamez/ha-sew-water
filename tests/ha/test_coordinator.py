@@ -270,12 +270,13 @@ async def test_keepalive_dead_session_starts_reauth_once(
     assert len(hass.config_entries.flow.async_progress_by_handler(DOMAIN)) == 1
 
 
+@pytest.mark.parametrize("error", [SewConnectionError("blip"), SewProtocolError("maintenance page")])
 async def test_keepalive_ignores_transient_errors(
-    hass: HomeAssistant, setup_integration: MockConfigEntry, fake_client: FakeClient
+    hass: HomeAssistant, setup_integration: MockConfigEntry, fake_client: FakeClient, error: Exception
 ) -> None:
     coordinator: SewCoordinator = setup_integration.runtime_data
     before = coordinator.last_contact
-    fake_client.alive_error = SewConnectionError("blip")
+    fake_client.alive_error = error
     await coordinator._async_keepalive(dt_util.utcnow() + timedelta(hours=1))
     await hass.async_block_till_done()
     assert hass.config_entries.flow.async_progress_by_handler(DOMAIN) == []

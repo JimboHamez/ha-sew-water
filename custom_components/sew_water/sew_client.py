@@ -1007,12 +1007,14 @@ class SewClient:
         """Check whether the current cookies still represent a logged-in session.
 
         Returns:
-            True if the portal home page loads with a fresh Aura token.
+            True if the portal home page loads with a fresh Aura token, False if it bounces to a login page.
+
+        Raises:
+            SewConnectionError: If the portal cannot be reached or is busy.
+            SewProtocolError: If the portal answers with some other page, such as a maintenance notice;
+                that says nothing about the session, so it must not start a reauth.
         """
-        try:
-            return await self._load_home()
-        except SewProtocolError:
-            return False
+        return await self._load_home()
 
     # --------------------------------------------------------------------- data
 
