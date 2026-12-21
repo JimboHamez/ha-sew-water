@@ -81,6 +81,7 @@ from .sew_client import (
     SewConnectionError,
     SewError,
     SewLoginUnexplainedError,
+    SewPortalOfflineError,
     SewProperty,
 )
 
@@ -180,6 +181,8 @@ class SewConfigFlow(ConfigFlow, domain=DOMAIN):
             result = await client.async_login(self._username, self._password)
         except SewAuthError:
             errors["base"] = "invalid_auth"
+        except SewPortalOfflineError:
+            errors["base"] = "portal_offline"
         except SewConnectionError:
             errors["base"] = "cannot_connect"
         except SewLoginUnexplainedError:
@@ -211,6 +214,8 @@ class SewConfigFlow(ConfigFlow, domain=DOMAIN):
             properties = await self._client.async_list_properties()
         except SewAuthError:
             return self.async_abort(reason="invalid_auth")
+        except SewPortalOfflineError:
+            return self.async_abort(reason="portal_offline")
         except SewConnectionError:
             return self.async_abort(reason="cannot_connect")
         except SewError:
@@ -286,6 +291,8 @@ class SewConfigFlow(ConfigFlow, domain=DOMAIN):
             channel = next(c for c in self._channels if c.lower() == user_input[CONF_MFA_CHANNEL])
             try:
                 await self._client.async_request_code(channel)
+            except SewPortalOfflineError:
+                errors["base"] = "portal_offline"
             except SewConnectionError:
                 errors["base"] = "cannot_connect"
             except SewError:
@@ -315,6 +322,8 @@ class SewConfigFlow(ConfigFlow, domain=DOMAIN):
                 await self._client.async_submit_code(user_input[CONF_MFA_CODE])
             except SewAuthError:
                 errors["base"] = "invalid_code"
+            except SewPortalOfflineError:
+                errors["base"] = "portal_offline"
             except SewConnectionError:
                 errors["base"] = "cannot_connect"
             except SewError:

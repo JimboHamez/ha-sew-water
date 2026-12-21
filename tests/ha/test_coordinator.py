@@ -25,7 +25,13 @@ from custom_components.sew_water.const import (
     STATISTIC_ID_MAINS,
 )
 from custom_components.sew_water.coordinator import BUSY_RETRY_SECONDS, SewCoordinator
-from custom_components.sew_water.sew_client import DailyUsage, SewBusyError, SewConnectionError, SewProtocolError
+from custom_components.sew_water.sew_client import (
+    DailyUsage,
+    SewBusyError,
+    SewConnectionError,
+    SewPortalOfflineError,
+    SewProtocolError,
+)
 
 from .conftest import BACKFILL_DAYS, REFRESHED_COOKIES, TRAILING_WINDOW_DAYS, FakeClient, usage_for
 
@@ -270,7 +276,9 @@ async def test_keepalive_dead_session_starts_reauth_once(
     assert len(hass.config_entries.flow.async_progress_by_handler(DOMAIN)) == 1
 
 
-@pytest.mark.parametrize("error", [SewConnectionError("blip"), SewProtocolError("maintenance page")])
+@pytest.mark.parametrize(
+    "error", [SewConnectionError("blip"), SewPortalOfflineError("offline"), SewProtocolError("odd page")]
+)
 async def test_keepalive_ignores_transient_errors(
     hass: HomeAssistant, setup_integration: MockConfigEntry, fake_client: FakeClient, error: Exception
 ) -> None:
@@ -281,6 +289,26 @@ async def test_keepalive_ignores_transient_errors(
     await hass.async_block_till_done()
     assert hass.config_entries.flow.async_progress_by_handler(DOMAIN) == []
     assert coordinator.last_contact == before
+
+
+async def test_poll_while_portal_is_offline_does_not_start_reauth(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, fake_client: FakeClient
+) -> None:
+    coordinator: SewCoordinator = setup_integration.runtime_data
+    fake_client.alive_error = SewPortalOfflineError("HTTP 404")
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert isinstance(coordinator.last_exception, UpdateFailed)
+    assert coordinator.last_exception.translation_key == "portal_offline"
+    assert hass.config_entries.flow.async_progress_by_handler(DOMAIN) == []
+
+    # Back online with the session gone: now a new login is needed.
+    fake_client.alive_error = None
+    fake_client.alive = False
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    (flow,) = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert flow["context"]["source"] == "reauth"
 
 
 async def test_dst_start_day_folds_spilled_hour_into_last_row(

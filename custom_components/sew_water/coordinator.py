@@ -77,6 +77,7 @@ from .sew_client import (
     SewClient,
     SewConnectionError,
     SewError,
+    SewPortalOfflineError,
     SewProtocolError,
     mask_identifier,
     meter_kind,
@@ -184,8 +185,8 @@ def _portal_errors() -> Iterator[None]:
 
     Raises:
         ConfigEntryAuthFailed: If the stored session is no longer accepted, triggering reauth.
-        UpdateFailed: If the portal is busy (with a short ``retry_after``), unreachable or answers
-            unexpectedly.
+        UpdateFailed: If the portal is busy (with a short ``retry_after``), offline, unreachable or
+            answers unexpectedly.
     """
     try:
         yield
@@ -204,6 +205,8 @@ def _portal_errors() -> Iterator[None]:
             translation_placeholders={"error": str(err)},
             retry_after=err.retry_after or BUSY_RETRY_SECONDS,
         ) from err
+    except SewPortalOfflineError as err:
+        raise UpdateFailed(translation_domain=DOMAIN, translation_key="portal_offline") from err
     except SewConnectionError as err:
         raise UpdateFailed(
             translation_domain=DOMAIN,

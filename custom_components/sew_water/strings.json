@@ -89,6 +89,7 @@
       "invalid_email": "Enter a valid email address.",
       "login_unexplained": "The portal did not accept the sign-in but gave no reason. Check that these details work at my.southeastwater.com.au, then enable debug logging for the integration, try again and open an issue with the log.",
       "no_mfa_channel": "The portal did not offer a way to send a code.",
+      "portal_offline": "The South East Water portal is offline. Try again later.",
       "start_in_future": "The date must be before today.",
       "unknown": "The portal responded unexpectedly. Check the logs for details."
     },
@@ -97,6 +98,7 @@
       "already_configured": "This account is already configured.",
       "cannot_connect": "Could not reach the South East Water portal.",
       "invalid_auth": "The portal rejected the session before setup could finish.",
+      "portal_offline": "The South East Water portal is offline. Try again later.",
       "reauth_successful": "Signed in again successfully.",
       "reconfigure_successful": "Signed in again; the new session is stored.",
       "single_instance_allowed": "South East Water is already set up. Only one account is supported.",
@@ -247,6 +249,9 @@
     },
     "portal_busy": {
       "message": "The South East Water portal is busy and the poll will be retried shortly: {error}"
+    },
+    "portal_offline": {
+      "message": "The South East Water portal is offline. Try again later."
     },
     "session_expired": {
       "message": "The portal session has expired; a new one-time code is required."

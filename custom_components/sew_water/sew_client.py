@@ -139,6 +139,10 @@ class SewBusyError(SewConnectionError):
         self.retry_after = retry_after
 
 
+class SewPortalOfflineError(SewConnectionError):
+    """The portal answered with its offline page instead of the page asked for."""
+
+
 class SewAuthError(SewError):
     """Credentials, the MFA code or the stored session were rejected."""
 
@@ -396,6 +400,18 @@ def _parse_aura_context(page: str, expected_app: str | None = None) -> AuraConte
             continue
         return AuraContext(app=app, fwuid=fwuid, loaded={str(k): str(v) for k, v in loaded.items()})
     raise SewProtocolError("Aura context not found on page")
+
+
+def _raise_if_offline(resp: aiohttp.ClientResponse) -> None:
+    """Raise if a portal page came back with anything but a 200.
+
+    While it is offline, the portal answers every page with a 404 that redirects to a notice on the main site.
+
+    Raises:
+        SewPortalOfflineError: If the status is not 200.
+    """
+    if resp.status != 200:
+        raise SewPortalOfflineError(f"Portal is offline (HTTP {resp.status}) for {resp.url.path}")
 
 
 def _retry_after_seconds(value: str | None) -> float | None:
@@ -761,6 +777,9 @@ class SewClient:
 
         Returns:
             True when the page is the logged-in home page, False when it bounced to authentication.
+
+        Raises:
+            SewPortalOfflineError: If the portal serves its offline page.
         """
         try:
             resp, page = await self._request("GET", self._url(HOME_PATH))
@@ -774,14 +793,17 @@ class SewClient:
         """Take the Aura token and context from a response that should be the home page.
 
         Returns:
-            True when the response is the logged-in home page, False when it is an authentication page.
+            True when the response is the logged-in home page, False when it is an authentication page or
+            carries no token.
 
         Raises:
-            SewProtocolError: If the page looks logged in but carries no token.
+            SewPortalOfflineError: If the portal serves its offline page.
+            SewProtocolError: If the page issues a token but has no Aura context.
         """
         if _AUTH_PATH_RE.search(resp.url.path):
             self._token = None
             return False
+        _raise_if_offline(resp)
         cookie_name = _TOKEN_COOKIE_NAME_RE.search(page)
         token_cookie = resp.cookies.get(cookie_name.group(1)) if cookie_name else None
         source = "named"
@@ -790,7 +812,9 @@ class SewClient:
             token_cookie = next((c for n, c in resp.cookies.items() if n.startswith("__Host-ERIC")), None)
             source = "fallback"
         if token_cookie is None:
-            raise SewProtocolError("Home page did not issue an Aura token")
+            # A logged-out session gets a 200 whose script sends a browser on to the login page.
+            self._token = None
+            return False
         self._token = token_cookie.value
         self._context = _parse_aura_context(page, AURA_APP_COMMUNITY)
         _LOGGER.debug("Home page loaded from %s; the %s cookie supplied the Aura token", resp.url.path, source)
@@ -828,7 +852,8 @@ class SewClient:
         self._token = None
         self._context = None
         self._mfa_form = None
-        _, login_page = await self._request("GET", self._url(LOGIN_PATH))
+        resp, login_page = await self._request("GET", self._url(LOGIN_PATH))
+        _raise_if_offline(resp)
         login_ctx = _parse_aura_context(login_page, AURA_APP_LOGIN)
         action = {
             "callingDescriptor": "UNKNOWN",
@@ -1007,12 +1032,13 @@ class SewClient:
         """Check whether the current cookies still represent a logged-in session.
 
         Returns:
-            True if the portal home page loads with a fresh Aura token, False if it bounces to a login page.
+            True if the portal home page loads with a fresh Aura token, False if it bounces to a login page
+            or carries no token.
 
         Raises:
-            SewConnectionError: If the portal cannot be reached or is busy.
-            SewProtocolError: If the portal answers with some other page, such as a maintenance notice;
-                that says nothing about the session, so it must not start a reauth.
+            SewConnectionError: If the portal cannot be reached, is busy or is offline.
+            SewProtocolError: If the portal answers with some other page; that says nothing about the
+                session, so it must not start a reauth.
         """
         return await self._load_home()
 
