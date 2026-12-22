@@ -3,6 +3,23 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.4.1] — 2026-12-22
+
+Contributed by [@olliemaller](https://github.com/olliemaller) in
+[#23](https://github.com/JimboHamez/ha-sew-water/pull/23).
+
+### Fixed
+- While South East Water's portal is offline, the integration no longer asks for a new one-time code
+  ([#21](https://github.com/JimboHamez/ha-sew-water/issues/21)). Earlier versions took the portal's offline
+  notice for an expired session and brought up the *Reauthentication required* card, and the re-login then
+  failed with *The portal responded unexpectedly*. Polls now fail and retry without starting a re-login, and
+  setup, re-login, the **Update now** button and the poll error say *The South East Water portal is offline.
+  Try again later*.
+
+A session that has really expired still brings up the *Reauthentication required* card. If yours expires while
+the portal is down, the card appears once it is back. The next poll re-imports the last 30 days, which fills in
+the days missed during the outage.
+
 ## [2.4.0] — 2026-11-28
 
 Water cost and billing-period sensors, requested in [#9](https://github.com/JimboHamez/ha-sew-water/discussions/9).

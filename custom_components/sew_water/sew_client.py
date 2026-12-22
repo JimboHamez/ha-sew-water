@@ -776,7 +776,8 @@ class SewClient:
         """Load ``/s/`` and refresh the Aura context and token from it.
 
         Returns:
-            True when the page is the logged-in home page, False when it bounced to authentication.
+            True when the page is the logged-in home page, False when it bounced to authentication or
+            carries no token.
 
         Raises:
             SewPortalOfflineError: If the portal serves its offline page.

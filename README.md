@@ -36,7 +36,13 @@ This integration maps the portal's login, one-time code and usage requests to pl
 
 ---
 
-## 🆕 What's new in v2.4.0
+## 🆕 What's new in v2.4.1
+
+- **No re-login prompt while the portal is offline** ([#21](https://github.com/JimboHamez/ha-sew-water/issues/21), thanks [@BJReplay](https://github.com/BJReplay) for the report and [@olliemaller](https://github.com/olliemaller) for the fix in [#23](https://github.com/JimboHamez/ha-sew-water/pull/23)). Earlier versions took South East Water's offline page for an expired session and asked you to log in again, which then failed. The integration now says *The South East Water portal is offline. Try again later* and keeps retrying on its own.
+- **When the portal is back:** if your session expired while it was down, the *Reauthentication required* card asks for a new code. The next poll re-imports the last 30 days, so the missed days fill in.
+- **Portal online? Nothing changes.**
+
+From v2.4.0:
 
 - **Water cost in the Energy dashboard** ([#9](https://github.com/JimboHamez/ha-sew-water/discussions/9), thanks [@Tronadorau](https://github.com/Tronadorau) and [@vincentq](https://github.com/vincentq)). New statistics `sew_water:water_cost_mains` (and `sew_water:water_cost_recycled`) cost every hour's usage at South East Water's published prices, or at your own. In the water source dialog choose *Use an entity tracking the total costs* and pick the cost statistic ([how](#water-cost)). Past cost is imported once after updating.
 - **Billing-period sensors.** Set your last meter read date under the new **Billing period** options to see this bill's usage and cost so far, the litres left at the step 1 price, a daily allowance to stay within it, and the projected usage and cost for the whole bill ([details](#entities)).
@@ -86,7 +92,7 @@ From v2.1.0: the time of the daily poll is an option ([#3](https://github.com/Ji
 
 From v2.0.0: the pure-HTTP rewrite — nothing to install, one-time code at setup then never again, hourly statistics for the Energy dashboard, 30-day re-import on every poll, full-history import from the meter's installation date, Reconfigure flow, diagnostics, repair issues and a rule-by-rule [quality scale](#home-assistant-quality-scale) audit. **Upgrading from 1.x:** remove the old integration and add it again; your statistics are kept.
 
-Full history in the [CHANGELOG](CHANGELOG.md) · [release notes](https://github.com/JimboHamez/ha-sew-water/releases/tag/v2.4.0).
+Full history in the [CHANGELOG](CHANGELOG.md) · [release notes](https://github.com/JimboHamez/ha-sew-water/releases/tag/v2.4.1).
 
 ---
 
@@ -437,6 +443,7 @@ actions:
 |---|---|---|
 | **Reauthentication required** card | The portal ended the stored session. | Click *Reconfigure* on the card and enter a new one-time code. Your saved credentials are re-used; only if the password was rejected will it ask for a new one. |
 | Setup shows *Could not reach the South East Water portal* | Home Assistant could not connect, or the portal returned a server error. | Check internet access from the HA host and whether [my.southeastwater.com.au](https://my.southeastwater.com.au) loads in a browser. The portal has maintenance windows. |
+| Setup, the integration card or a failed poll shows *The South East Water portal is offline. Try again later* | The portal is serving South East Water's offline notice instead of its pages. | Nothing to do: the integration keeps retrying and doesn't ask for a new code while the portal is down. Check [my.southeastwater.com.au](https://my.southeastwater.com.au) in a browser. If the session expired in the meantime, the *Reauthentication required* card appears once the portal is back. |
 | Setup shows *The portal did not accept the sign-in but gave no reason* | The portal's login call returned neither a session nor a rejection message. This is not the normal wrong-password response. | Confirm the same details work at my.southeastwater.com.au. Then enable debug logging (below), retry, and open an issue with the `Login gave neither a redirect nor a reason` log line — session IDs in it are masked. |
 | Setup shows *Enter a valid email address* | The address is missing an `@` or a domain. | Check for typos or stray characters; the check is deliberately loose. |
 | Setup shows *The code was not accepted* | Wrong or expired code. | Codes are six digits and short-lived. Request a new one by going back a step. |
