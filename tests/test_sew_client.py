@@ -23,6 +23,7 @@ from sew_client import (  # loaded from file by conftest.py, without importing t
     SewClient,
     SewConnectionError,
     SewLoginUnexplainedError,
+    SewPortalOfflineError,
     SewProperty,
     SewProtocolError,
     SewRequestRefusedError,
@@ -86,6 +87,11 @@ def mock_dead_home(mocked: aioresponses) -> None:
     """Serve a home page that bounces to the login page, as an expired session does."""
     mocked.get(f"{BASE}/s/", status=302, headers={"Location": f"{BASE}/s/login/?ec=302&startURL=%2Fs%2F"})
     mocked.get(f"{BASE}/s/login/?ec=302&startURL=%2Fs%2F", status=200, body=login_page())
+
+
+# What the portal serves for every page while it is offline, with a 404.
+OFFLINE_PAGE = """<html><head><title>Redirecting…</title>
+<meta content="0; url=https://southeastwater.com.au/mysewoffline" http-equiv="refresh" /></head></html>"""
 
 
 async def login_to_mfa(client: SewClient, mocked: aioresponses) -> None:
@@ -200,6 +206,12 @@ async def test_login_without_mfa_lands_on_home(client: SewClient, mocked: aiores
 async def test_login_page_without_context_is_protocol_error(client: SewClient, mocked: aioresponses) -> None:
     mocked.get(f"{BASE}/s/login/", status=200, body="<html><body>maintenance</body></html>")
     with pytest.raises(SewProtocolError, match="Aura context"):
+        await client.async_login("user@example.com", "hunter2")
+
+
+async def test_login_while_portal_is_offline(client: SewClient, mocked: aioresponses) -> None:
+    mocked.get(f"{BASE}/s/login/", status=404, body=OFFLINE_PAGE)
+    with pytest.raises(SewPortalOfflineError, match="404"):
         await client.async_login("user@example.com", "hunter2")
 
 
@@ -334,8 +346,16 @@ async def test_is_alive_false_when_bounced_to_login(client: SewClient, mocked: a
 
 
 async def test_is_alive_false_when_home_has_no_token(client: SewClient, mocked: aioresponses) -> None:
-    mocked.get(f"{BASE}/s/", status=200, body=home_page())
+    # A logged-out plain-HTTP client gets a 200 whose script sends a browser on to the login page.
+    page = "<script>window.location.replace('/s/login?ec=302&startURL=%2Fs%2F');</script>"
+    mocked.get(f"{BASE}/s/", status=200, body=page)
     assert await client.async_is_alive() is False
+
+
+async def test_is_alive_raises_when_portal_is_offline(client: SewClient, mocked: aioresponses) -> None:
+    mocked.get(f"{BASE}/s/", status=404, body=OFFLINE_PAGE)
+    with pytest.raises(SewPortalOfflineError, match="404"):
+        await client.async_is_alive()
 
 
 async def test_cookie_export_import_round_trip(session: aiohttp.ClientSession, client: SewClient) -> None:

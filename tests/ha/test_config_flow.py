@@ -40,6 +40,7 @@ from custom_components.sew_water.sew_client import (
     SewAuthError,
     SewConnectionError,
     SewLoginUnexplainedError,
+    SewPortalOfflineError,
     SewProperty,
     SewProtocolError,
 )
@@ -196,6 +197,7 @@ async def test_history_step_rejects_today_and_later(
     [
         (SewAuthError("bad"), "invalid_auth"),
         (SewConnectionError("down"), "cannot_connect"),
+        (SewPortalOfflineError("offline"), "portal_offline"),
         (SewLoginUnexplainedError("silent"), "login_unexplained"),
         (SewProtocolError("odd"), "unknown"),
     ],
@@ -225,7 +227,11 @@ async def test_login_without_channels_is_error(hass: HomeAssistant, fake_client:
 
 @pytest.mark.parametrize(
     ("error", "expected"),
-    [(SewConnectionError("down"), "cannot_connect"), (SewProtocolError("odd"), "unknown")],
+    [
+        (SewConnectionError("down"), "cannot_connect"),
+        (SewPortalOfflineError("offline"), "portal_offline"),
+        (SewProtocolError("odd"), "unknown"),
+    ],
 )
 async def test_request_code_errors(
     hass: HomeAssistant, fake_client: FakeClient, error: Exception, expected: str
@@ -244,6 +250,7 @@ async def test_request_code_errors(
     [
         (SewAuthError("wrong code"), "invalid_code"),
         (SewConnectionError("down"), "cannot_connect"),
+        (SewPortalOfflineError("offline"), "portal_offline"),
         (SewProtocolError("odd"), "unknown"),
     ],
 )
@@ -270,6 +277,7 @@ async def test_submit_code_errors_allow_retry(
     [
         (SewAuthError("gone"), "invalid_auth"),
         (SewConnectionError("down"), "cannot_connect"),
+        (SewPortalOfflineError("offline"), "portal_offline"),
         (SewProtocolError("no meter"), "unknown"),
     ],
 )
