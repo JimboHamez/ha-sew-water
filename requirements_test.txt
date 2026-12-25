@@ -9,5 +9,5 @@ pytest-cov>=5.0
 pytest-homeassistant-custom-component>=0.13.300,<0.14
 # habluetooth 10 renamed recover_adapter, which the pytest-homeassistant-custom-component harness still patches.
 # Drop this pin once a harness release supports habluetooth 10.
-habluetooth<10
+habluetooth<11
 ruff>=0.9
